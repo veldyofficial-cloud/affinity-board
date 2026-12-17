@@ -10256,6 +10256,10 @@ body > .section_wrap { display: none !important; }
     fitTagline(pmBody);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTagline(pmBody); });
     setTimeout(function () { fitTagline(pmBody); }, 400);
+    if (window.ResizeObserver && !pmBody._fitObs) {
+      pmBody._fitObs = new ResizeObserver(function () { fitTagline(pmBody); });
+      pmBody._fitObs.observe(pmBody);
+    }
     modal.querySelector(".pm-box").scrollTop = 0;
   }
 
@@ -10272,12 +10276,13 @@ body > .section_wrap { display: none !important; }
       var size = base - 1;
       var apply = function (px) {
         el.style.fontSize = px + "px";
+        el.style.letterSpacing = "-0.02em";
         for (var k = 0; k < spans.length; k++) spans[k].style.fontSize = px + "px";
       };
       apply(size);
       var oneLine = function () {
         el.style.whiteSpace = "nowrap";
-        var fits = el.scrollWidth <= el.clientWidth + 1;
+        var fits = el.scrollWidth <= el.clientWidth;
         el.style.whiteSpace = "";
         return fits;
       };
