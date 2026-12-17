@@ -6780,6 +6780,8 @@ body > .section_wrap { display: none !important; }
 #_post_modal .pm-title { font-size: 22px; line-height: 1.4; font-family: "Pretendard-Bold", sans-serif; margin: 6px 0 8px; word-break: keep-all; }
 #_post_modal .pm-meta { font-size: 12px; color: #999; border-bottom: 1px solid #eee; padding-bottom: 16px; margin-bottom: 20px; }
 #_post_modal .pm-body { font-size: 15px; line-height: 1.8; color: #111; }
+#_post_modal .pm-body, #_post_modal .pm-body * { font-family: 'Cinzel', 'Pretendard-Regular', sans-serif !important; font-weight: 400; }
+#_post_modal .pm-body b, #_post_modal .pm-body strong, #_post_modal .pm-body b *, #_post_modal .pm-body strong * { font-family: 'Cinzel', 'Pretendard-Bold', sans-serif !important; font-weight: 700; }
 #_post_modal .pm-body img { max-width: 100%; height: auto; }
 #_post_modal .pm-body hr { border: 0; border-top: 1px solid #e5e5e5; margin: 24px 0; }
 /* ── 업로드 글 카드 그리드 + 썸네일 비율 (3열, 3:2 가로형) ── */
@@ -10250,7 +10252,28 @@ body > .section_wrap { display: none !important; }
     modal.querySelector(".pm-meta").textContent = "Affinity Universe · " + (p.date || "");
     modal.querySelector(".pm-body").innerHTML = p.body || "";
     modal.style.display = "block";
+    fitTagline(modal.querySelector(".pm-body"));
     modal.querySelector(".pm-box").scrollTop = 0;
+  }
+
+  // 맺음말("- 한 사람의 잠재력에 ... 어피니티 유니버스 -")은 한 포인트 작게, 한 줄에 들어가도록
+  function fitTagline(body) {
+    if (!body) return;
+    var ps = body.querySelectorAll("p");
+    for (var i = 0; i < ps.length; i++) {
+      var el = ps[i];
+      if (!/^\s*-\s*한 사람의 잠재력/.test(el.textContent || "")) continue;
+      var spans = el.querySelectorAll("[style*='font-size']");
+      var base = parseFloat(getComputedStyle(spans[0] || el).fontSize) || 18;
+      var size = base - 1;
+      var apply = function (px) {
+        el.style.fontSize = px + "px";
+        for (var k = 0; k < spans.length; k++) spans[k].style.fontSize = px + "px";
+      };
+      apply(size);
+      var lh = parseFloat(getComputedStyle(el).lineHeight) || size * 1.8;
+      while (el.getBoundingClientRect().height > lh * 1.5 && size > 12) { size -= 0.5; apply(size); }
+    }
   }
 
   function deletePost(id) {
