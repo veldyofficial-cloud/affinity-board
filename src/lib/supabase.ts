@@ -55,11 +55,12 @@ function dbConfigured(): boolean {
 }
 
 // 편집(글쓰기/수정/삭제) 전용 마스터 비밀번호. 서버에서만 사용.
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "Jesus5000^^";
+// 값은 Vercel 환경변수 ADMIN_PASSWORD(sensitive)에만 둔다. 없으면 편집 불가.
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 
 // 마스터 비밀번호 검증 (편집 권한)
 export function verifyAdmin(password: string): boolean {
-  return typeof password === "string" && password === ADMIN_PASSWORD;
+  return !!ADMIN_PASSWORD && typeof password === "string" && password === ADMIN_PASSWORD;
 }
 
 // 비밀번호 검증: students 테이블 우선, DB 미설정 시 URL 규칙(user_XXXX → XXXX) 대체
