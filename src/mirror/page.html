@@ -10252,7 +10252,10 @@ body > .section_wrap { display: none !important; }
     modal.querySelector(".pm-meta").textContent = "Affinity Universe · " + (p.date || "");
     modal.querySelector(".pm-body").innerHTML = p.body || "";
     modal.style.display = "block";
-    fitTagline(modal.querySelector(".pm-body"));
+    var pmBody = modal.querySelector(".pm-body");
+    fitTagline(pmBody);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTagline(pmBody); });
+    setTimeout(function () { fitTagline(pmBody); }, 400);
     modal.querySelector(".pm-box").scrollTop = 0;
   }
 
@@ -10264,17 +10267,28 @@ body > .section_wrap { display: none !important; }
       var el = ps[i];
       if (!/^\s*-\s*한 사람의 잠재력/.test(el.textContent || "")) continue;
       var spans = el.querySelectorAll("[style*='font-size']");
-      var base = parseFloat(getComputedStyle(spans[0] || el).fontSize) || 18;
+      if (!el.dataset.baseFs) el.dataset.baseFs = String(parseFloat(getComputedStyle(spans[0] || el).fontSize) || 18);
+      var base = parseFloat(el.dataset.baseFs);
       var size = base - 1;
       var apply = function (px) {
         el.style.fontSize = px + "px";
         for (var k = 0; k < spans.length; k++) spans[k].style.fontSize = px + "px";
       };
       apply(size);
-      var lh = parseFloat(getComputedStyle(el).lineHeight) || size * 1.8;
-      while (el.getBoundingClientRect().height > lh * 1.5 && size > 12) { size -= 0.5; apply(size); }
+      var oneLine = function () {
+        var r = document.createRange(); r.selectNodeContents(el);
+        var tops = {}, n = 0, rects = r.getClientRects();
+        for (var j = 0; j < rects.length; j++) { var t = Math.round(rects[j].top); if (rects[j].width > 0 && !tops[t]) { tops[t] = 1; n++; } }
+        return n <= 1;
+      };
+      while (!oneLine() && size > 12) { size -= 0.5; apply(size); }
     }
   }
+
+  window.addEventListener("resize", function () {
+    var m = document.getElementById("_post_modal");
+    if (m && m.style.display === "block") fitTagline(m.querySelector(".pm-body"));
+  });
 
   function deletePost(id) {
     if (!id || !confirm("이 글을 삭제할까요?")) return;
