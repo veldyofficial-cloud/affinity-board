@@ -10276,10 +10276,10 @@ body > .section_wrap { display: none !important; }
       };
       apply(size);
       var oneLine = function () {
-        var r = document.createRange(); r.selectNodeContents(el);
-        var tops = {}, n = 0, rects = r.getClientRects();
-        for (var j = 0; j < rects.length; j++) { var t = Math.round(rects[j].top); if (rects[j].width > 0 && !tops[t]) { tops[t] = 1; n++; } }
-        return n <= 1;
+        el.style.whiteSpace = "nowrap";
+        var fits = el.scrollWidth <= el.clientWidth + 1;
+        el.style.whiteSpace = "";
+        return fits;
       };
       while (!oneLine() && size > 12) { size -= 0.5; apply(size); }
     }
