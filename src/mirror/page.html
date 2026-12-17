@@ -10257,7 +10257,11 @@ body > .section_wrap { display: none !important; }
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { fitTagline(pmBody); });
     setTimeout(function () { fitTagline(pmBody); }, 400);
     if (window.ResizeObserver && !pmBody._fitObs) {
-      pmBody._fitObs = new ResizeObserver(function () { fitTagline(pmBody); });
+      pmBody._fitObs = new ResizeObserver(function () {
+        if (pmBody.clientWidth === pmBody._fitW) return;
+        pmBody._fitW = pmBody.clientWidth;
+        fitTagline(pmBody);
+      });
       pmBody._fitObs.observe(pmBody);
     }
     modal.querySelector(".pm-box").scrollTop = 0;
