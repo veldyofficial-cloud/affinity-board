@@ -2,6 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
+import { TEMPLATES, buildTemplate, PLACEHOLDER_ATTR, type TemplateKey } from "./templates";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,9 @@ function WriteInner() {
   const [title, setTitle] = useState("");
   const [category, setCategory] = useState("");
   const [thumb, setThumb] = useState<File | null>(null);
+  const [thumbUrl, setThumbUrl] = useState("");
+  const [tplName, setTplName] = useState("");
+  const [tpl, setTpl] = useState<TemplateKey | "">("");
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -42,7 +46,32 @@ function WriteInner() {
         })
         .catch(() => setMsg("글을 불러오지 못했습니다."));
     }
+    // 새 글: 템플릿에 넣을 학생 이름을 미리 채운다
+    if (!editId) {
+      fetch("/api/board", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, password: "" }) })
+        .then((r) => r.json())
+        .then((j) => { if (j.ok && j.studentName) setTplName((v) => v || String(j.studentName)); })
+        .catch(() => {});
+    }
   }, [slug, editId]);
+
+  const applyTemplate = (key: TemplateKey) => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const hasText = ed.innerHTML.replace(/<[^>]*>|&nbsp;|\s/g, "") !== "" || ed.querySelector("img");
+    if (hasText && !window.confirm("작성 중인 제목과 본문을 템플릿으로 바꿀까요?")) return;
+    const t = buildTemplate(key, tplName);
+    setTpl(key);
+    setTitle(t.title);
+    setThumbUrl(t.thumb);
+    ed.innerHTML = t.body;
+    setMsg("");
+    const slot = ed.querySelector(`[${PLACEHOLDER_ATTR}]`);
+    if (slot) {
+      // 「이미지 추가」로 올린 이미지가 이 안내 칸 자리에 들어간다
+      slot.scrollIntoView({ block: "center" });
+    }
+  };
 
   const exec = (cmd: string, value?: string) => {
     document.execCommand("styleWithCSS", false, "true");
@@ -62,6 +91,13 @@ function WriteInner() {
     const html = urls
       .map((u) => `<img src="${u}" style="max-width:100%;height:auto;display:block;margin:8px 0;">`)
       .join("");
+    // 템플릿의 점선 안내 칸이 있으면 그 자리를 이미지로 바꾼다
+    const slot = ed.querySelector(`[${PLACEHOLDER_ATTR}]`);
+    if (slot) {
+      slot.insertAdjacentHTML("beforebegin", `<p>${html}</p>`);
+      slot.remove();
+      return;
+    }
     // 커서 위치에 삽입, 실패 시 끝에 추가
     if (!document.execCommand("insertHTML", false, html)) {
       ed.innerHTML += html;
@@ -95,6 +131,11 @@ function WriteInner() {
 
   const save = async () => {
     if (!slug) return;
+    if (editorRef.current?.querySelector(`[${PLACEHOLDER_ATTR}]`)) {
+      setMsg("점선 안내 칸이 남아 있습니다. 「이미지 추가」로 스크린샷·수료증을 올린 뒤 등록해 주세요.");
+      editorRef.current.querySelector(`[${PLACEHOLDER_ATTR}]`)?.scrollIntoView({ block: "center" });
+      return;
+    }
     const body = editorRef.current?.innerHTML || "";
     if (!title.trim() && !body.replace(/<[^>]*>/g, "").trim()) {
       setMsg("제목이나 내용을 입력하세요.");
@@ -110,6 +151,7 @@ function WriteInner() {
     fd.append("body", body);
     if (editId) fd.append("id", editId);
     if (thumb) fd.append("thumb", thumb);
+    else if (thumbUrl) fd.append("thumbUrl", thumbUrl);
     try {
       const r = await fetch("/api/board/post", { method: editId ? "PUT" : "POST", body: fd });
       const j = await r.json();
@@ -147,11 +189,37 @@ function WriteInner() {
           />
         )}
 
+        {!editId && (
+          <div style={S.tplBox}>
+            <div style={S.tplHead}>레코드 템플릿</div>
+            <div style={S.tplRow}>
+              <input
+                style={{ ...S.input, marginBottom: 0, flex: "1 1 160px", alignSelf: "center" }}
+                placeholder="학생 이름 (예: 지우)"
+                value={tplName}
+                onChange={(e) => setTplName(e.target.value)}
+              />
+              {TEMPLATES.map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  style={{ ...S.tplBtn, ...(tpl === t.key ? S.tplOn : null) }}
+                  onClick={() => applyTemplate(t.key)}
+                >
+                  <img src={t.thumb} alt="" style={S.tplImg} />
+                  {t.label}
+                </button>
+              ))}
+            </div>
+            <div style={S.tplHelp}>A 신규 → 단계마다 B → 코스 끝 C. 썸네일·본문·하단 문구가 자동으로 들어갑니다.</div>
+          </div>
+        )}
+
         <input style={S.input} placeholder="분류 (예: 마케팅, 공지)" value={category} onChange={(e) => setCategory(e.target.value)} />
         <input style={{ ...S.input, fontSize: 22, fontWeight: 700 }} placeholder="제목" value={title} onChange={(e) => setTitle(e.target.value)} />
 
         <label style={S.thumbLabel}>
-          대표 이미지(썸네일, 선택): <input type="file" accept="image/*" onChange={(e) => setThumb(e.target.files?.[0] || null)} />
+          대표 이미지(썸네일, 선택{thumbUrl && !thumb ? " · 템플릿 썸네일 사용 중" : ""}): <input type="file" accept="image/*" onChange={(e) => setThumb(e.target.files?.[0] || null)} />
         </label>
 
         <div style={S.toolbar}>
@@ -215,5 +283,12 @@ const S: Record<string, React.CSSProperties> = {
   sel: { border: "1px solid #ddd", borderRadius: 4, padding: "4px 6px", fontSize: 13 },
   tb: { border: "1px solid #ddd", borderRadius: 4, background: "#fff", padding: "5px 9px", fontSize: 13, cursor: "pointer" },
   editor: { minHeight: 360, border: "1px solid #e2e2e2", borderRadius: 6, padding: 16, fontSize: 16, lineHeight: 1.7, outline: "none" },
+  tplBox: { border: "1px solid #d8e3fb", background: "#f6f9ff", borderRadius: 8, padding: 12, marginBottom: 14 },
+  tplHead: { fontSize: 13, fontWeight: 700, color: "#0063ff", marginBottom: 8 },
+  tplRow: { display: "flex", flexWrap: "wrap", gap: 8, alignItems: "stretch" },
+  tplBtn: { display: "flex", flexDirection: "column", alignItems: "center", gap: 4, border: "1px solid #cfdaf3", borderRadius: 6, background: "#fff", padding: 6, fontSize: 12, cursor: "pointer", width: 120 },
+  tplOn: { borderColor: "#0063ff", boxShadow: "0 0 0 2px rgba(0,99,255,.25)" },
+  tplImg: { width: "100%", aspectRatio: "3331 / 2048", objectFit: "cover", borderRadius: 4 },
+  tplHelp: { fontSize: 12, color: "#667", marginTop: 8 },
   msg: { marginTop: 12, fontSize: 14, color: "#d33" },
 };
